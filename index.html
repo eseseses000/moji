@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>文字おき</title>
+<style>
+  :root {
+    --bg: #101216;
+    --panel: #1a1d24;
+    --panel-2: #22262f;
+    --line: #313644;
+    --text: #e8eaf0;
+    --sub: #99a0b0;
+    --accent: #6ea8ff;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  body { min-height: 100dvh; }
+
+  /* ===== 設定画面 ===== */
+  #setup {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  header.app {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 6px 2px 14px;
+  }
+  header.app h1 { font-size: 20px; margin: 0; letter-spacing: .04em; }
+  header.app span { color: var(--sub); font-size: 12px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .card > label.title {
+    display: block; font-size: 13px; color: var(--sub);
+    margin-bottom: 10px; letter-spacing: .03em;
+  }
+
+  .img-row { display: flex; align-items: center; gap: 12px; }
+  .thumb {
+    width: 84px; height: 84px; flex: 0 0 auto;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel-2) center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--sub); font-size: 11px; text-align: center;
+  }
+  .btn {
+    appearance: none; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text);
+    border-radius: 10px; padding: 12px 14px; font-size: 15px;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn:active { background: var(--line); }
+  input[type="file"] { display: none; }
+
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical;
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px; font-size: 16px; line-height: 1.6;
+    font-family: inherit;
+  }
+  .hint { font-size: 12px; color: var(--sub); margin-top: 8px; line-height: 1.5; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field > span { font-size: 12px; color: var(--sub); }
+  select, input[type="number"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; font-size: 16px; font-family: inherit;
+  }
+  .color-row { display: flex; align-items: center; gap: 10px; }
+  input[type="color"] {
+    width: 46px; height: 34px; padding: 0; border: 1px solid var(--line);
+    border-radius: 8px; background: none;
+  }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0;
+  }
+  .switch-row span { font-size: 14px; }
+  input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  /* 編集キャンバス */
+  .editor {
+    position: relative; width: 100%; height: 200px;
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line); background: #000;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--sub); font-size: 13px;
+  }
+  .editor img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; pointer-events: none;
+  }
+  .editor svg { position: absolute; inset: 0; touch-action: none; }
+  .scene-text {
+    position: absolute; white-space: pre; text-align: center;
+    transform: translate(-50%, -50%); pointer-events: none;
+    line-height: 1.2; max-width: 92%;
+  }
+
+  .start {
+    width: 100%; padding: 16px; font-size: 17px; font-weight: 600;
+    background: var(--accent); color: #071018; border: none;
+    border-radius: var(--radius); cursor: pointer; letter-spacing: .04em;
+  }
+  .start:disabled { background: var(--panel-2); color: var(--sub); }
+  .start:active:not(:disabled) { filter: brightness(.92); }
+
+  /* ===== 再生画面 ===== */
+  #player {
+    display: none; position: fixed; inset: 0;
+    background: #000; z-index: 100; overflow: hidden;
+  }
+  #player.on { display: block; }
+  #player img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain;
+  }
+  #player svg { position: absolute; inset: 0; pointer-events: none; }
+  #stage { transition: opacity .2s ease; z-index: 2; }
+  #exit {
+    position: absolute; z-index: 3;
+    top: max(10px, env(safe-area-inset-top)); right: 14px;
+    width: 40px; height: 40px; border-radius: 20px;
+    background: rgba(0,0,0,.4); color: #fff; border: 1px solid rgba(255,255,255,.25);
+    font-size: 20px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tap-note {
+    position: absolute; z-index: 3; bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 0; right: 0; text-align: center;
+    color: rgba(255,255,255,.5); font-size: 12px; pointer-events: none;
+    animation: fade 3s forwards;
+  }
+  @keyframes fade { 0%{opacity:1} 70%{opacity:1} 100%{opacity:0} }
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <header class="app">
+    <h1>文字おき</h1>
+    <span>丸・矢印・文字を重ねてループ表示</span>
+  </header>
+
+  <div class="card">
+    <label class="title">1. 背景画像</label>
+    <div class="img-row">
+      <div class="thumb" id="thumb">未選択</div>
+      <label class="btn" for="imgInput">写真から選ぶ</label>
+      <input type="file" id="imgInput" accept="image/*">
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title" for="txt">2. テキスト（改行で1行 = 1候補）</label>
+    <textarea id="txt" placeholder="1行目&#10;2行目&#10;3行目…"></textarea>
+    <div class="hint">改行区切りの各行が候補。2秒ごとにこの中からランダムで1つが矢印の根元に出る。</div>
+  </div>
+
+  <div class="card">
+    <label class="title">3. 文字の見た目</label>
+    <div class="grid">
+      <label class="field">
+        <span>フォント</span>
+        <select id="font">
+          <option value='-apple-system, "Hiragino Sans", sans-serif'>ゴシック体</option>
+          <option value='"Hiragino Mincho ProN", "YuMincho", serif'>明朝体</option>
+          <option value='"Courier New", monospace'>等幅</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>太さ</span>
+        <select id="weight">
+          <option value="400">標準</option>
+          <option value="700" selected>太字</option>
+          <option value="900">極太</option>
+        </select>
+      </label>
+    </div>
+    <div class="field" style="margin-top:12px;">
+      <span>文字サイズ <b id="sizeVal">48</b></span>
+      <input type="range" id="size" min="16" max="140" value="48">
+    </div>
+    <div class="grid" style="margin-top:12px;">
+      <label class="field">
+        <span>文字色</span>
+        <div class="color-row">
+          <input type="color" id="color" value="#ffffff">
+          <span id="colorVal" style="color:var(--sub);font-size:13px">#ffffff</span>
+        </div>
+      </label>
+      <label class="field">
+        <span>縁取り色</span>
+        <div class="color-row">
+          <input type="color" id="stroke" value="#ee719e">
+          <span id="strokeVal" style="color:var(--sub);font-size:13px">#ee719e</span>
+        </div>
+      </label>
+    </div>
+    <div class="switch-row" style="margin-top:6px;">
+      <span>縁取り（影）で見やすくする</span>
+      <input type="checkbox" id="outline" checked>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title">4. 丸・矢印</label>
+    <div class="switch-row"><span>丸を表示</span><input type="checkbox" id="circleOn" checked></div>
+    <div class="switch-row"><span>矢印を表示</span><input type="checkbox" id="arrowOn" checked></div>
+    <div class="grid" style="margin-top:10px;">
+      <label class="field">
+        <span>印の色</span>
+        <div class="color-row">
+          <input type="color" id="markColor" value="#ee719e">
+          <span id="markColorVal" style="color:var(--sub);font-size:13px">#ee719e</span>
+        </div>
+      </label>
+      <label class="field">
+        <span>線の太さ <b id="markWidthVal">17</b></span>
+        <input type="range" id="markWidth" min="2" max="24" value="17">
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title">5. 配置（ハンドルをドラッグ）</label>
+    <div class="editor" id="editor">
+      <span id="edPlaceholder">写真を選ぶとここで配置できる</span>
+      <img id="edImg" alt="" style="display:none">
+      <svg id="edSvg"></svg>
+      <div class="scene-text" id="edText"></div>
+    </div>
+    <div class="hint">
+      白い丸＝ハンドル。丸印は「中心」と「縁」、矢印は「根元」と「先端」をドラッグ。文字は矢印の根元に自動で付く。
+    </div>
+  </div>
+
+  <button class="start" id="startBtn" disabled>開始</button>
+  <div class="hint" style="text-align:center;margin-top:10px;">
+    設定・入力・画像・配置はこの端末に保存され、次回も引き継がれる。
+  </div>
+</div>
+
+<div id="player">
+  <img id="pImg" alt="">
+  <svg id="pSvg"></svg>
+  <div class="scene-text" id="stage"></div>
+  <button id="exit" aria-label="終了">×</button>
+  <div class="tap-note">画面タップで設定に戻る</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "moji-oki-v2";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var imgInput = $("imgInput"), thumb = $("thumb");
+  var txt = $("txt");
+  var fontSel = $("font"), weightSel = $("weight");
+  var sizeInp = $("size"), sizeVal = $("sizeVal");
+  var colorInp = $("color"), colorVal = $("colorVal");
+  var strokeInp = $("stroke"), strokeVal = $("strokeVal");
+  var outlineCk = $("outline");
+  var circleOnInp = $("circleOn"), arrowOnInp = $("arrowOn");
+  var markColorInp = $("markColor"), markColorVal = $("markColorVal");
+  var markWidthInp = $("markWidth"), markWidthVal = $("markWidthVal");
+
+  var editor = $("editor"), edImg = $("edImg"), edSvg = $("edSvg");
+  var edText = $("edText"), edPlaceholder = $("edPlaceholder");
+  var startBtn = $("startBtn");
+
+  var player = $("player"), pImg = $("pImg"), pSvg = $("pSvg");
+  var stage = $("stage"), exitBtn = $("exit");
+
+  var imageData = "";
+  var natW = 0, natH = 0;
+  var timer = null, lastIdx = -1;
+
+  // 印の正規化座標（画像に対する 0〜1）
+  var M = {
+    cx: 0.50, cy: 0.56, r: 0.12,          // 丸：中心・半径（幅基準）
+    x1: 0.50, y1: 0.30, x2: 0.50, y2: 0.44 // 矢印：根元(x1,y1)→先端(x2,y2)
+  };
+
+  // ---- 画像 contain の描画矩形 ----
+  function fitRect(cw, ch, iw, ih) {
+    if (!iw || !ih) return { left: 0, top: 0, w: cw, h: ch };
+    var r = Math.min(cw / iw, ch / ih);
+    var w = iw * r, h = ih * r;
+    return { left: (cw - w) / 2, top: (ch - h) / 2, w: w, h: h };
+  }
+
+  // ---- 画像リサイズ → dataURL ----
+  function loadImageResized(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        natW = img.width; natH = img.height;
+        var max = 1600, w = img.width, h = img.height;
+        if (w > max || h > max) {
+          var r = Math.min(max / w, max / h);
+          w = Math.round(w * r); h = Math.round(h * r);
+        }
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        try { cb(c.toDataURL("image/jpeg", 0.85)); }
+        catch (err) { cb(e.target.result); }
+      };
+      img.onerror = function () { cb(e.target.result); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  imgInput.addEventListener("change", function () {
+    var f = imgInput.files && imgInput.files[0];
+    if (!f) return;
+    loadImageResized(f, function (dataUrl) {
+      imageData = dataUrl;
+      thumb.style.backgroundImage = "url('" + dataUrl + "')";
+      thumb.textContent = "";
+      setupEditorImage();
+      updateStartBtn();
+      save();
+    });
+  });
+
+  function setupEditorImage() {
+    if (!imageData) return;
+    edImg.src = imageData;
+    edImg.style.display = "block";
+    edPlaceholder.style.display = "none";
+    sizeEditor();
+    renderEditor();
+  }
+
+  function sizeEditor() {
+    if (!natW || !natH) return;
+    var w = editor.clientWidth;
+    var h = w * natH / natW;
+    var maxH = window.innerHeight * 0.55;
+    if (h > maxH) h = maxH;
+    editor.style.height = h + "px";
+  }
+
+  // ---- テキスト関連 ----
+  function getLines() {
+    return txt.value.split(/\r?\n/)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 0; });
+  }
+  function firstLine() {
+    var l = getLines();
+    return l.length ? l[0] : "サンプル文字";
+  }
+  function applyTextStyle(el, fontPx) {
+    el.style.fontFamily = fontSel.value;
+    el.style.fontWeight = weightSel.value;
+    el.style.color = colorInp.value;
+    el.style.fontSize = fontPx + "px";
+    if (outlineCk.checked) {
+      var s = Math.max(1, fontPx * 0.06), c = strokeInp.value;
+      el.style.textShadow =
+        (-s) + "px " + (-s) + "px 0 " + c + "," +
+        s + "px " + (-s) + "px 0 " + c + "," +
+        (-s) + "px " + s + "px 0 " + c + "," +
+        s + "px " + s + "px 0 " + c + "," +
+        "0 0 " + (s * 1.6) + "px " + c;
+    } else {
+      el.style.textShadow = "none";
+    }
+  }
+
+  // ---- シーン描画（編集・再生 共通）----
+  function renderInto(container, svg, textEl, text, showHandles) {
+    if (!natW) return;
+    var b = container.getBoundingClientRect();
+    var cw = b.width, ch = b.height;
+    var rect = fitRect(cw, ch, natW, natH);
+    svg.setAttribute("viewBox", "0 0 " + cw + " " + ch);
+    svg.setAttribute("width", cw);
+    svg.setAttribute("height", ch);
+
+    var color = markColorInp.value;
+    var lwPx = Math.max(1, parseFloat(markWidthInp.value) * rect.w / 1000);
+    var circleOn = circleOnInp.checked, arrowOn = arrowOnInp.checked;
+
+    var parts = [];
+    var ccx = rect.left + M.cx * rect.w, ccy = rect.top + M.cy * rect.h, rPx = M.r * rect.w;
+    var tx = rect.left + M.x1 * rect.w, ty = rect.top + M.y1 * rect.h;
+    var hx = rect.left + M.x2 * rect.w, hy = rect.top + M.y2 * rect.h;
+
+    if (circleOn) {
+      parts.push('<circle cx="' + ccx + '" cy="' + ccy + '" r="' + rPx +
+        '" fill="none" stroke="' + color + '" stroke-width="' + lwPx + '"/>');
+    }
+    if (arrowOn) {
+      var dx = hx - tx, dy = hy - ty, len = Math.hypot(dx, dy) || 1;
+      var ux = dx / len, uy = dy / len;
+      var hs = lwPx * 3.6;
+      var baseX = hx - ux * hs, baseY = hy - uy * hs;
+      var px = -uy, py = ux, w2 = hs * 0.62;
+      var poly = [hx, hy,
+        baseX + px * w2, baseY + py * w2,
+        baseX - px * w2, baseY - py * w2];
+      parts.push('<line x1="' + tx + '" y1="' + ty + '" x2="' + baseX + '" y2="' + baseY +
+        '" stroke="' + color + '" stroke-width="' + lwPx + '" stroke-linecap="round"/>');
+      parts.push('<polygon points="' + poly.join(" ") + '" fill="' + color + '"/>');
+    }
+    if (showHandles) {
+      function handle(x, y, h) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="13" ' +
+          'fill="rgba(255,255,255,0.92)" stroke="' + color + '" stroke-width="2.5" ' +
+          'data-h="' + h + '"/>';
+      }
+      if (circleOn) { parts.push(handle(ccx, ccy, "cc")); parts.push(handle(ccx + rPx, ccy, "ce")); }
+      if (arrowOn) { parts.push(handle(tx, ty, "at")); parts.push(handle(hx, hy, "ah")); }
+    }
+    svg.innerHTML = parts.join("");
+
+    // テキスト
+    var fontPx = Math.max(8, parseFloat(sizeInp.value) * rect.w / 500);
+    applyTextStyle(textEl, fontPx);
+    textEl.textContent = text;
+
+    var th = fontPx * 1.25, cx, cy;
+    if (arrowOn) {
+      var adx = hx - tx, ady = hy - ty, alen = Math.hypot(adx, ady) || 1;
+      var aux = adx / alen, auy = ady / alen;
+      var off = th / 2 + lwPx + fontPx * 0.15;
+      cx = tx - aux * off; cy = ty - auy * off;
+    } else if (circleOn) {
+      cx = ccx; cy = ccy - rPx - th / 2 - fontPx * 0.2;
+    } else {
+      cx = rect.left + rect.w / 2; cy = rect.top + rect.h / 2;
+    }
+    textEl.style.left = cx + "px";
+    textEl.style.top = cy + "px";
+  }
+
+  function renderEditor() {
+    renderInto(editor, edSvg, edText, firstLine(), true);
+  }
+  function renderPlayer(text) {
+    renderInto(player, pSvg, stage, text, false);
+  }
+
+  // ---- ドラッグ ----
+  var active = null;
+  edSvg.addEventListener("pointerdown", function (e) {
+    var h = e.target && e.target.getAttribute ? e.target.getAttribute("data-h") : null;
+    if (!h) return;
+    active = h;
+    try { edSvg.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault();
+  });
+  edSvg.addEventListener("pointermove", function (e) {
+    if (!active) return;
+    var b = editor.getBoundingClientRect();
+    var rect = fitRect(b.width, b.height, natW, natH);
+    var lx = e.clientX - b.left, ly = e.clientY - b.top;
+    var nx = (lx - rect.left) / rect.w, ny = (ly - rect.top) / rect.h;
+    nx = Math.min(1.15, Math.max(-0.15, nx));
+    ny = Math.min(1.15, Math.max(-0.15, ny));
+    if (active === "cc") { M.cx = nx; M.cy = ny; }
+    else if (active === "ce") {
+      var cxPx = rect.left + M.cx * rect.w, cyPx = rect.top + M.cy * rect.h;
+      var d = Math.hypot(lx - cxPx, ly - cyPx);
+      M.r = Math.min(2, Math.max(0.02, d / rect.w));
+    }
+    else if (active === "at") { M.x1 = nx; M.y1 = ny; }
+    else if (active === "ah") { M.x2 = nx; M.y2 = ny; }
+    renderEditor();
+  });
+  function endDrag() { if (active) { active = null; save(); } }
+  edSvg.addEventListener("pointerup", endDrag);
+  edSvg.addEventListener("pointercancel", endDrag);
+
+  // ---- 開始ボタン ----
+  function updateStartBtn() {
+    startBtn.disabled = !(imageData && getLines().length > 0);
+  }
+
+  // ---- 保存 / 復元 ----
+  function save() {
+    var data = {
+      img: imageData, natW: natW, natH: natH,
+      txt: txt.value, font: fontSel.value, weight: weightSel.value,
+      size: sizeInp.value, color: colorInp.value, stroke: strokeInp.value,
+      outline: outlineCk.checked,
+      circleOn: circleOnInp.checked, arrowOn: arrowOnInp.checked,
+      markColor: markColorInp.value, markWidth: markWidthInp.value,
+      M: M
+    };
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (e) {
+      try { data.img = ""; localStorage.setItem(KEY, JSON.stringify(data)); } catch (e2) {}
+    }
+  }
+  function restore() {
+    var raw;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+    if (!raw) return;
+    try {
+      var d = JSON.parse(raw);
+      if (d.img) {
+        imageData = d.img; natW = d.natW || 0; natH = d.natH || 0;
+        thumb.style.backgroundImage = "url('" + d.img + "')";
+        thumb.textContent = "";
+      }
+      if (d.txt != null) txt.value = d.txt;
+      if (d.font) fontSel.value = d.font;
+      if (d.weight) weightSel.value = d.weight;
+      if (d.size) sizeInp.value = d.size;
+      if (d.color) colorInp.value = d.color;
+      if (d.stroke) strokeInp.value = d.stroke;
+      if (d.outline != null) outlineCk.checked = d.outline;
+      if (d.circleOn != null) circleOnInp.checked = d.circleOn;
+      if (d.arrowOn != null) arrowOnInp.checked = d.arrowOn;
+      if (d.markColor) markColorInp.value = d.markColor;
+      if (d.markWidth) markWidthInp.value = d.markWidth;
+      if (d.M) M = d.M;
+    } catch (e) {}
+  }
+
+  // ---- 入力イベント ----
+  function syncLabels() {
+    sizeVal.textContent = sizeInp.value;
+    colorVal.textContent = colorInp.value;
+    strokeVal.textContent = strokeInp.value;
+    markColorVal.textContent = markColorInp.value;
+    markWidthVal.textContent = markWidthInp.value;
+  }
+  function onChange() {
+    syncLabels();
+    if (imageData) renderEditor();
+    updateStartBtn();
+    save();
+  }
+  [txt, fontSel, weightSel, sizeInp, colorInp, strokeInp, outlineCk,
+   circleOnInp, arrowOnInp, markColorInp, markWidthInp].forEach(function (el) {
+    el.addEventListener("input", onChange);
+    el.addEventListener("change", onChange);
+  });
+
+  window.addEventListener("resize", function () {
+    if (!imageData) return;
+    sizeEditor();
+    renderEditor();
+    if (player.classList.contains("on")) renderPlayer(stage.textContent || firstLine());
+  });
+
+  // ---- 再生 ----
+  function pickIndex(n) {
+    if (n <= 1) return 0;
+    var i;
+    do { i = Math.floor(Math.random() * n); } while (i === lastIdx);
+    lastIdx = i;
+    return i;
+  }
+  function showNext(lines) {
+    var i = pickIndex(lines.length);
+    stage.style.opacity = "0";
+    setTimeout(function () {
+      renderPlayer(lines[i]);
+      stage.style.opacity = "1";
+    }, 110);
+  }
+  function start() {
+    var lines = getLines();
+    if (!imageData || lines.length === 0) return;
+    pImg.src = imageData;
+    lastIdx = -1;
+    player.classList.add("on");
+    requestAnimationFrame(function () {
+      showNext(lines);
+      timer = setInterval(function () { showNext(lines); }, 2000);
+    });
+    document.body.style.overflow = "hidden";
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    player.classList.remove("on");
+    document.body.style.overflow = "";
+  }
+  startBtn.addEventListener("click", start);
+  exitBtn.addEventListener("click", function (e) { e.stopPropagation(); stop(); });
+  player.addEventListener("click", stop);
+
+  // ---- 初期化 ----
+  restore();
+  syncLabels();
+  updateStartBtn();
+  if (imageData) {
+    edImg.src = imageData;
+    edImg.style.display = "block";
+    edPlaceholder.style.display = "none";
+    requestAnimationFrame(function () { sizeEditor(); renderEditor(); });
+  }
+})();
+</script>
+</body>
+</html>
